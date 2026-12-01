@@ -131,6 +131,23 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',-apple-system,
 .add-set-btn{width:100%;padding:10px;border-radius:var(--r-sm);border:1px dashed var(--border-strong);background:transparent;color:var(--t2);font-size:13px;cursor:pointer;margin-top:6px;transition:all .15s;font-family:inherit}
 .add-set-btn:hover{border-color:var(--accent);color:var(--accent)}
 
+/* ── 彈性調整 ── */
+.status-box{background:var(--s1);border:1px solid var(--border);border-radius:28px;padding:16px 18px;margin-bottom:12px;box-shadow:var(--shadow-card)}
+.status-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.status-row:last-child{margin-bottom:0}
+.status-lbl{font-size:11px;font-weight:600;color:var(--t3);width:100%;letter-spacing:.5px}
+.tog{padding:6px 12px;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--s2);color:var(--t2);font-size:13px;cursor:pointer;font-family:inherit}
+.tog.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ex-tools{display:flex;gap:6px;margin-top:10px}
+.ex-tool{flex:1;padding:9px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--s1);color:var(--t2);font-size:13px;cursor:pointer;font-family:inherit}
+.ex-tool.danger{color:var(--danger)}
+.add-form{background:var(--s1);border:1.5px dashed var(--border-strong);border-radius:28px;padding:16px 18px;margin-bottom:10px}
+.add-form input,.add-form select,.status-box input{background:var(--s2);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;color:var(--text);font-size:16px;outline:none;font-family:inherit;width:100%}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.lib-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:132px;overflow-y:auto}
+.hist-tag.adj{background:var(--ember);color:#fff}
+.hist-meta{font-size:12px;color:var(--t2);margin-bottom:8px;line-height:1.6}
+
 /* ── BUTTONS ── */
 .btn{padding:14px 24px;border-radius:var(--r-pill);border:none;font-size:15px;font-weight:500;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;font-family:inherit;letter-spacing:.1px}
 .btn:active{transform:scale(.98)}
@@ -298,6 +315,49 @@ const PROGRAM = {
   ]
 }
 
+// 課表以外、自由訓練常用的動作（可在訓練中直接輸入新名稱，不在清單也能記）
+const EXTRA_EXERCISES = [
+  { id: 'lat_pd',     name: '背下拉 Lat Pulldown',          muscle: '背',   reps: '12' },
+  { id: 'db_row',     name: '單手划船 One-arm DB Row',       muscle: '背',   reps: '10' },
+  { id: 'db_press',   name: '啞鈴肩推 DB Shoulder Press',    muscle: '肩',   reps: '10' },
+  { id: 'db_bench',   name: '啞鈴臥推 DB Bench Press',       muscle: '胸',   reps: '10' },
+  { id: 'pushup',     name: '伏地挺身 Push-up',              muscle: '胸',   reps: 'max' },
+  { id: 'curl',       name: '二頭彎舉 Biceps Curl',          muscle: '手臂', reps: '12' },
+  { id: 'pushdown',   name: '三頭下壓 Triceps Pushdown',     muscle: '手臂', reps: '12' },
+  { id: 'hip_thrust', name: '臀推 Hip Thrust',               muscle: '臀',   reps: '10' },
+  { id: 'leg_press',  name: '腿推 Leg Press',                muscle: '腿',   reps: '10' },
+  { id: 'hlr',        name: '吊掛抬腿捲腹 Hanging Leg Raise', muscle: '核心', reps: '12' },
+  { id: 'elliptical', name: '滑步機 Elliptical',             muscle: '有氧', kind: 'cardio' },
+  { id: 'treadmill',  name: '跑步機 Treadmill',              muscle: '有氧', kind: 'cardio' },
+  { id: 'bike',       name: '飛輪 Bike',                     muscle: '有氧', kind: 'cardio' }
+]
+
+// 動作庫 = 課表動作（以中文名去重）+ 額外動作
+const LIBRARY = (() => {
+  const seen = new Set(), out = []
+  PROGRAM.days.flatMap(d => d.exercises).concat(EXTRA_EXERCISES).forEach(ex => {
+    const key = ex.name.split(' ')[0]
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ kind: 'strength', reps: '10', ...ex })
+  })
+  return out
+})()
+
+const MUSCLES = ['胸', '背', '肩', '手臂', '腿', '臀', '核心', '全身', '有氧', '其他']
+const SORE_PARTS = ['胸', '背', '肩', '手臂', '臀腿', '核心', '下背']
+const TIME_OPTIONS = [0, 30, 45, 60, 90] // 0 = 不限
+
+// 依名稱找動作庫（完整名稱或中文名相同即算）
+function findLib(name) {
+  const n = name.trim(), key = n.split(' ')[0]
+  return LIBRARY.find(ex => ex.name === n || ex.name.split(' ')[0] === key) || null
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+
 // ════════════════════════════════
 //  STORAGE
 // ════════════════════════════════
@@ -308,6 +368,15 @@ function load() {
   } catch { return { logs: [], settings: { restSec: 90 } } }
 }
 function save(db) { localStorage.setItem('fittrack_v1', JSON.stringify(db)) }
+
+// 進行中的訓練也存起來，避免 app 被關掉或重新整理時整場不見
+const ACTIVE_KEY = 'fittrack_active'
+function persistActive() {
+  try {
+    if (state.workout) localStorage.setItem(ACTIVE_KEY, JSON.stringify({ workout: state.workout, start: state.workoutStart }))
+    else localStorage.removeItem(ACTIVE_KEY)
+  } catch (e) {}
+}
 
 let DB = load()
 
@@ -322,6 +391,7 @@ let state = {
   expandedDays: new Set(['A']),
   expandedHistItems: new Set(),
   expandedActiveEx: new Set(),
+  addForm: null, // { mode: 'add' | 'swap', idx }
   timer: { active: false, duration: 90, remaining: 0, interval: null, paused: false },
   syncing: false,
   syncError: false
@@ -383,8 +453,8 @@ function renderOverview() {
   if (state.workout) {
     todayCard = `<div class="today-card">
       <div class="today-label">⚡ 訓練進行中</div>
-      <div class="today-title">${state.workout.dayName}</div>
-      <div class="today-meta">${state.workout.exercises.filter(e=>e.sets.some(s=>s.done)).length} / ${state.workout.exercises.length} 動作完成中</div>
+      <div class="today-title">${esc(state.workout.dayName)}</div>
+      <div class="today-meta">${state.workout.exercises.filter(e=>e.sets.some(s=>s.done)).length} / ${state.workout.exercises.length} 個動作已開始</div>
       <button class="btn btn-primary" onclick="navigate('train')">繼續訓練</button>
     </div>`
   } else if (isTodayDone) {
@@ -400,6 +470,7 @@ function renderOverview() {
       <div class="today-title">${todayProgramDay.label} — ${todayProgramDay.name}</div>
       <div class="today-meta">${todayProgramDay.exercises.length} 個動作 · 組間休息 ${todayProgramDay.restSec}s · 目標 RPE ${todayProgramDay.targetRpe}</div>
       <button class="btn btn-primary" onclick="startWorkout('${todayProgramDay.id}')">開始訓練</button>
+      <button class="btn btn-ghost" onclick="startFreeWorkout()" style="margin-top:8px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff">今天想調整 → 自由訓練</button>
     </div>`
   } else {
     const next = getNextTrainingDay()
@@ -408,6 +479,7 @@ function renderOverview() {
       <div style="font-size:24px;font-weight:700;color:var(--text);margin-bottom:4px">好好恢復</div>
       <div style="color:var(--t2);font-size:14px;margin-bottom:20px">下次訓練：${next}</div>
       <button class="btn btn-ghost" onclick="navigate('program')" style="margin-top:4px">查看課表</button>
+      <button class="btn btn-ghost" onclick="startFreeWorkout()" style="margin-top:8px">還是想練 → 自由訓練</button>
     </div>`
   }
 
@@ -514,7 +586,7 @@ function renderTrain() {
   const el = document.getElementById('train-content')
 
   if (!state.workout) {
-    // No active workout — show selection
+    // 尚未開始 — 自由訓練 + 課表選擇
     let dayBtns = PROGRAM.days.map(d => `
       <div class="card" style="margin-bottom:10px">
         <div class="ex-row" style="cursor:pointer" onclick="startWorkout('${d.id}')">
@@ -528,7 +600,17 @@ function renderTrain() {
 
     el.innerHTML = `
       <div class="page-title">訓練</div>
-      <div class="page-sub">選擇今日課表</div>
+      <div class="page-sub">選擇今日課表，或自己排動作</div>
+      <div class="card" style="margin-bottom:10px">
+        <div class="ex-row" style="cursor:pointer" onclick="startFreeWorkout()">
+          <div class="ex-info">
+            <div class="ex-name">自由訓練</div>
+            <div class="ex-sub">痠痛、時間不夠時自己排動作；課表中途也能換/加/刪動作</div>
+          </div>
+          <div class="ex-badge">開始 ›</div>
+        </div>
+      </div>
+      <div class="section-label">課表</div>
       ${dayBtns}
       <div class="note-box" style="margin-top:8px">
         💡 建議順序：<strong>A → B → C</strong> 循環。今日推薦：<strong>${getRecommendedDay()}</strong>
@@ -537,140 +619,322 @@ function renderTrain() {
     return
   }
 
-  // Active workout
+  // 進行中的訓練
   const w = state.workout
-  const elapsed = formatElapsed(state.workoutStart)
+  const st = w.status
+
+  // 今日狀態（痠痛部位、可練時間、備註）
+  const soreChips = SORE_PARTS.map(p =>
+    `<button class="tog${st.sore.includes(p) ? ' on' : ''}" onclick="toggleSore('${p}')">${p}</button>`).join('')
+  const timeChips = TIME_OPTIONS.map(t =>
+    `<button class="tog${st.timeLimit === t ? ' on' : ''}" onclick="setTimeLimit(${t})">${t ? t + ' 分' : '不限'}</button>`).join('')
+  const statusBox = `<div class="status-box">
+    <div class="status-row"><div class="status-lbl">痠痛 / 不適部位</div>${soreChips}</div>
+    <div class="status-row"><div class="status-lbl">今天可練時間</div>${timeChips}</div>
+    <div class="status-row"><input type="text" placeholder="備註（例：臀腿還在痠，改練上肢）" value="${esc(st.note)}" onchange="setStatusNote(this.value)"></div>
+  </div>`
 
   let exCards = ''
   w.exercises.forEach((ex, ei) => {
+    const isCardio = ex.kind === 'cardio'
     const isOpen = state.expandedActiveEx.has(ei)
     const doneSets = ex.sets.filter(s => s.done).length
     const totalSets = ex.sets.length
-    const allDone = doneSets === totalSets
+    const allDone = totalSets > 0 && doneSets === totalSets
     const isCurrent = !allDone && w.exercises.slice(0, ei).every(e => e.sets.every(s => s.done))
 
-    // Previous best
-    const prev = getPreviousBest(ex.id)
-    const prevHint = prev ? `上次：${prev}` : '無紀錄（新開始）'
+    const prev = getPreviousBest(ex)
+    const prevHint = prev ? prev : '無紀錄（新開始）'
 
-    // Set rows
+    // 每組輸入列：重訓 = 公斤/次數；有氧 = 分鐘/備註
     let setRowsHTML = ''
     ex.sets.forEach((set, si) => {
       const isDone = set.done
+      const ro = isDone ? 'readonly' : ''
+      const cls = `set-input${isDone ? ' done-input' : ''}`
+      const inputs = isCardio
+        ? `<input class="${cls}" type="number" inputmode="decimal" placeholder="分鐘" value="${esc(set.minutes)}"
+             onchange="updateSet(${ei},${si},'minutes',this.value)" ${ro}>
+           <input class="${cls}" type="text" placeholder="強度/坡度" value="${esc(set.note)}"
+             onchange="updateSet(${ei},${si},'note',this.value)" ${ro}>`
+        : `<input class="${cls}" type="number" inputmode="decimal"
+             placeholder="${ex.reps.includes('s') ? ex.reps : '重量 kg'}" value="${esc(set.weight)}"
+             onchange="updateSet(${ei},${si},'weight',this.value)" ${ro}>
+           <input class="${cls}" type="number" inputmode="decimal"
+             placeholder="${ex.reps.includes('s') || ex.reps === 'max' ? ex.reps : '次數'}" value="${esc(set.reps)}"
+             onchange="updateSet(${ei},${si},'reps',this.value)" ${ro}>`
       setRowsHTML += `<div class="set-row">
         <div class="set-num">${si + 1}</div>
-        <input class="set-input${isDone?' done-input':''}" type="number" inputmode="decimal"
-          placeholder="${ex.reps.includes('s') ? ex.reps : '重量 kg'}"
-          value="${set.weight || ''}"
-          onchange="updateSet(${ei},${si},'weight',this.value)"
-          ${isDone ? 'readonly' : ''}>
-        <input class="set-input${isDone?' done-input':''}" type="number" inputmode="decimal"
-          placeholder="${ex.reps.includes('s') || ex.reps === 'max' ? ex.reps : '次數'}"
-          value="${set.reps || ''}"
-          onchange="updateSet(${ei},${si},'reps',this.value)"
-          ${isDone ? 'readonly' : ''}>
-        <button class="set-check${isDone?' done':''}" onclick="completeSet(${ei},${si})">
-          ${isDone ? '✓' : '○'}
-        </button>
+        ${inputs}
+        <button class="set-check${isDone ? ' done' : ''}" onclick="completeSet(${ei},${si})">${isDone ? '✓' : '○'}</button>
       </div>`
     })
 
-    exCards += `<div class="active-ex${isCurrent && !allDone ? ' current-ex' : ''}" id="ex-card-${ei}">
+    const showBody = isOpen || (isCurrent && !allDone)
+    exCards += `<!--EX--><div class="active-ex${isCurrent && !allDone ? ' current-ex' : ''}" id="ex-card-${ei}">
       <div class="active-ex-hd" onclick="toggleActiveEx(${ei})">
         <div>
-          <div class="active-ex-name">${allDone ? '✓ ' : ''}${ex.name}</div>
-          <div class="active-ex-progress">${ex.muscle} · ${doneSets}/${totalSets} 組完成</div>
+          <div class="active-ex-name">${allDone ? '✓ ' : ''}${esc(ex.name)}</div>
+          <div class="active-ex-progress">${esc(ex.muscle)} · ${doneSets}/${totalSets} ${isCardio ? '段' : '組'}完成${ex.added ? ' · 臨時加入' : ''}</div>
         </div>
-        <span class="chevron${isOpen || isCurrent ? ' open' : ''}">▾</span>
+        <span class="chevron${showBody ? ' open' : ''}">▾</span>
       </div>
-      ${isOpen || (isCurrent && !allDone) ? `
+      ${showBody ? `
       <div class="active-ex-body">
-        <div class="prev-hint">上次紀錄：<span>${prevHint}</span></div>
+        <div class="prev-hint">上次紀錄：<span>${esc(prevHint)}</span></div>
         <div class="set-grid-hd">
-          <div class="set-grid-lbl">組</div>
-          <div class="set-grid-lbl">${ex.reps.includes('s') ? '秒數' : '公斤'}</div>
-          <div class="set-grid-lbl">次數</div>
+          <div class="set-grid-lbl">${isCardio ? '段' : '組'}</div>
+          <div class="set-grid-lbl">${isCardio ? '分鐘' : ex.reps.includes('s') ? '秒數' : '公斤'}</div>
+          <div class="set-grid-lbl">${isCardio ? '備註' : '次數'}</div>
           <div class="set-grid-lbl">完成</div>
         </div>
         ${setRowsHTML}
-        <button class="add-set-btn" onclick="addSet(${ei})">＋ 加一組</button>
+        <button class="add-set-btn" onclick="addSet(${ei})">＋ 加一${isCardio ? '段' : '組'}</button>
+        <div class="ex-tools">
+          <button class="ex-tool" onclick="openAddForm('swap',${ei})">⇄ 換成別的動作</button>
+          <button class="ex-tool danger" onclick="removeExercise(${ei})">✕ 移除</button>
+        </div>
       </div>` : ''}
     </div>`
   })
 
-  const allWorkoutDone = w.exercises.every(e => e.sets.every(s => s.done))
+  const anyDone = w.exercises.some(e => e.sets.some(s => s.done))
+  const allWorkoutDone = w.exercises.length > 0 && w.exercises.every(e => e.sets.every(s => s.done))
+  const addArea = state.addForm && state.addForm.mode === 'add'
+    ? renderAddForm()
+    : `<button class="add-set-btn" style="margin:0 0 12px;padding:14px" onclick="openAddForm('add')">＋ 新增動作（含有氧）</button>`
+
+  // 換動作的表單直接插在該動作卡片的位置
+  if (state.addForm && state.addForm.mode === 'swap') {
+    const parts = exCards.split('<!--EX-->').filter(Boolean)
+    parts[state.addForm.idx] = renderAddForm()
+    exCards = parts.join('')
+  }
+
+  const limit = st.timeLimit ? `<div style="font-size:11px;color:var(--t2)">可練 ${st.timeLimit} 分</div>` : `<div style="font-size:11px;color:var(--t2)">已過時間</div>`
 
   el.innerHTML = `
     <div class="workout-header">
       <div>
-        <div style="font-size:12px;color:var(--t2);font-weight:600;text-transform:uppercase;letter-spacing:.6px">訓練中</div>
-        <div style="font-size:16px;font-weight:600;margin-top:2px">${w.dayLabel} — ${w.dayName}</div>
+        <div style="font-size:12px;color:var(--t2);font-weight:600;text-transform:uppercase;letter-spacing:.6px">訓練中${w.changes.length ? ' · 已調整' : ''}</div>
+        <div style="font-size:16px;font-weight:600;margin-top:2px">${esc(w.dayLabel)} — ${esc(w.dayName)}</div>
       </div>
       <div style="text-align:right">
-        <div class="workout-elapsed">${elapsed}</div>
-        <div style="font-size:11px;color:var(--t2)">已過時間</div>
+        <div class="workout-elapsed" id="workout-elapsed">${formatElapsed(state.workoutStart)}</div>
+        ${limit}
       </div>
     </div>
+    ${statusBox}
     ${exCards}
-    ${allWorkoutDone
-      ? `<button class="btn btn-primary" style="margin-top:8px" onclick="finishWorkout()">✓ 完成訓練</button>`
-      : `<button class="btn btn-ghost" style="margin-top:8px" onclick="abandonWorkout()">放棄本次訓練</button>`
-    }
+    ${addArea}
+    ${anyDone
+      ? `<button class="btn btn-primary" style="margin-top:8px" onclick="finishWorkout()">${allWorkoutDone ? '✓ 完成訓練' : '✓ 結束並儲存（未打勾的組不記錄）'}</button>`
+      : ''}
+    <button class="btn btn-ghost" style="margin-top:8px" onclick="abandonWorkout()">放棄本次訓練</button>
   `
+}
+
+// 新增 / 替換動作的表單
+function renderAddForm() {
+  const f = state.addForm
+  const target = f.mode === 'swap' ? state.workout.exercises[f.idx] : null
+  const chips = LIBRARY.map((ex, i) =>
+    `<button class="tog" onclick="pickLib(${i})">${esc(ex.name.split(' ')[0])}</button>`).join('')
+  const muscleOpts = MUSCLES.map(m => `<option value="${m}">${m}</option>`).join('')
+  return `<div class="add-form">
+    <div style="font-size:14px;font-weight:600;margin-bottom:8px">${target ? '把「' + esc(target.name.split(' ')[0]) + '」換成…' : '新增動作'}</div>
+    <input id="af-name" type="text" placeholder="動作名稱（點下方快選，或自己輸入）" oninput="afAutoFill()">
+    <div class="form-grid">
+      <select id="af-muscle">${muscleOpts}</select>
+      <input id="af-sets" type="number" inputmode="numeric" value="3" placeholder="組數">
+    </div>
+    <div class="lib-chips">${chips}</div>
+    <div class="ex-tools" style="margin-top:12px">
+      <button class="ex-tool" onclick="closeAddForm()">取消</button>
+      <button class="ex-tool" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="submitAddForm()">${target ? '替換' : '加入'}</button>
+    </div>
+  </div>`
 }
 
 // ════════════════════════════════
 //  WORKOUT CONTROL
 // ════════════════════════════════
+function newStatus() { return { sore: [], timeLimit: 0, note: '' } }
+
+function makeExercise(src, setCount) {
+  const kind = src.kind || 'strength'
+  const n = setCount || src.sets || (kind === 'cardio' ? 1 : 3)
+  return {
+    id: src.id,
+    name: src.name,
+    muscle: src.muscle || '其他',
+    reps: src.reps || '10',
+    kind,
+    sets: Array.from({ length: n }, () => kind === 'cardio'
+      ? { minutes: '', note: '', done: false }
+      : { weight: '', reps: '', done: false })
+  }
+}
+
+function beginWorkout(w) {
+  state.workout = w
+  state.workoutStart = Date.now()
+  state.addForm = null
+  state.expandedActiveEx.clear()
+  startElapsedTicker()
+  persistActive()
+  navigate('train')
+}
+
+// 只更新計時文字，不重畫整頁（避免打字到一半被清掉）
+function startElapsedTicker() {
+  if (state.elapsedTimer) clearInterval(state.elapsedTimer)
+  state.elapsedTimer = setInterval(() => {
+    const e = document.getElementById('workout-elapsed')
+    if (e) e.textContent = formatElapsed(state.workoutStart)
+  }, 1000)
+}
+
 function startWorkout(dayId) {
   const day = PROGRAM.days.find(d => d.id === dayId)
   if (!day) return
-  state.workout = {
+  beginWorkout({
+    type: 'program',
     dayId: day.id,
     dayLabel: day.label,
     dayName: day.name,
     restSec: day.restSec,
-    exercises: day.exercises.map(ex => ({
-      id: ex.id,
-      name: ex.name,
-      muscle: ex.muscle,
-      reps: ex.reps,
-      sets: Array.from({ length: ex.sets }, () => ({ weight: '', reps: '', done: false }))
-    }))
+    status: newStatus(),
+    changes: [],
+    planned: day.exercises.map(e => e.name),
+    exercises: day.exercises.map(ex => makeExercise(ex))
+  })
+}
+
+function startFreeWorkout() {
+  beginWorkout({
+    type: 'free',
+    dayId: 'FREE',
+    dayLabel: '自由',
+    dayName: '自由訓練',
+    restSec: 90,
+    status: newStatus(),
+    changes: [],
+    planned: [],
+    exercises: []
+  })
+  openAddForm('add')
+}
+
+function toggleSore(p) {
+  const s = state.workout.status.sore
+  const i = s.indexOf(p)
+  if (i >= 0) s.splice(i, 1); else s.push(p)
+  persistActive(); renderTrain()
+}
+function setTimeLimit(t) { state.workout.status.timeLimit = t; persistActive(); renderTrain() }
+function setStatusNote(v) { state.workout.status.note = v.trim(); persistActive() }
+
+function openAddForm(mode, idx) {
+  state.addForm = { mode, idx }
+  renderTrain()
+  // 替換時預設沿用原動作的組數
+  if (mode === 'swap') {
+    const ex = state.workout.exercises[idx]
+    document.getElementById('af-sets').value = ex.sets.length
+    document.getElementById('af-muscle').value = MUSCLES.includes(ex.muscle) ? ex.muscle : '其他'
   }
-  state.workoutStart = Date.now()
-  if (state.elapsedTimer) clearInterval(state.elapsedTimer)
-  state.elapsedTimer = setInterval(() => {
-    if (state.tab === 'train') renderTrain()
-  }, 10000)
+  document.getElementById('af-name')?.focus()
+}
+function closeAddForm() { state.addForm = null; renderTrain() }
+
+function pickLib(i) {
+  const ex = LIBRARY[i]
+  document.getElementById('af-name').value = ex.name
+  afAutoFill()
+}
+
+// 輸入名稱時，若在動作庫裡就自動帶入部位與預設組數
+function afAutoFill() {
+  const lib = findLib(document.getElementById('af-name').value)
+  if (!lib) return
+  const m = MUSCLES.includes(lib.muscle) ? lib.muscle : (lib.muscle.split('/')[0] || '其他')
+  document.getElementById('af-muscle').value = MUSCLES.includes(m) ? m : '其他'
+  if (lib.kind === 'cardio') document.getElementById('af-sets').value = 1
+  else if (state.addForm.mode === 'add') document.getElementById('af-sets').value = lib.sets || 3
+}
+
+function submitAddForm() {
+  const name = document.getElementById('af-name').value.trim()
+  if (!name) { showToast('請輸入動作名稱'); return }
+  const muscle = document.getElementById('af-muscle').value
+  const setCount = Math.max(1, Math.min(10, parseInt(document.getElementById('af-sets').value) || 3))
+  const lib = findLib(name)
+  const src = lib
+    ? { ...lib, muscle }
+    : { id: 'x_' + name.split(' ')[0], name, muscle, kind: muscle === '有氧' ? 'cardio' : 'strength' }
+  const ex = makeExercise(src, setCount)
+  ex.added = true
+  const w = state.workout
+  if (state.addForm.mode === 'swap') {
+    const old = w.exercises[state.addForm.idx]
+    // 舊動作已做的組保留在原動作下，新動作插在後面
+    if (old.sets.some(s => s.done)) {
+      old.sets = old.sets.filter(s => s.done)
+      w.exercises.splice(state.addForm.idx + 1, 0, ex)
+    } else {
+      w.exercises[state.addForm.idx] = ex
+    }
+    w.changes.push(`${old.name.split(' ')[0]} → ${ex.name.split(' ')[0]}`)
+  } else {
+    w.exercises.push(ex)
+    w.changes.push(`+ ${ex.name.split(' ')[0]}`)
+  }
+  state.addForm = null
+  state.expandedActiveEx.add(w.exercises.indexOf(ex))
+  persistActive()
+  renderTrain()
+}
+
+function removeExercise(ei) {
+  const w = state.workout
+  const ex = w.exercises[ei]
+  if (ex.sets.some(s => s.done) && !confirm(`「${ex.name.split(' ')[0]}」已有完成的組，確定移除？`)) return
+  w.exercises.splice(ei, 1)
+  if (!ex.added) w.changes.push(`− ${ex.name.split(' ')[0]}`)
+  else w.changes = w.changes.filter(c => c !== `+ ${ex.name.split(' ')[0]}`)
   state.expandedActiveEx.clear()
-  navigate('train')
+  state.addForm = null
+  persistActive()
+  renderTrain()
 }
 
 function updateSet(exIdx, setIdx, field, val) {
   state.workout.exercises[exIdx].sets[setIdx][field] = val
+  persistActive()
 }
 
 function completeSet(exIdx, setIdx) {
-  const set = state.workout.exercises[exIdx].sets[setIdx]
+  const ex = state.workout.exercises[exIdx]
+  const set = ex.sets[setIdx]
   if (set.done) return
   set.done = true
-  const ex = state.workout.exercises[exIdx]
-  const allSetsOfThisExDone = ex.sets.every(s => s.done)
-  if (allSetsOfThisExDone) {
+  if (ex.sets.every(s => s.done)) {
     state.expandedActiveEx.delete(exIdx)
-    if (exIdx + 1 < state.workout.exercises.length) {
-      state.expandedActiveEx.add(exIdx + 1)
-    }
+    if (exIdx + 1 < state.workout.exercises.length) state.expandedActiveEx.add(exIdx + 1)
   }
-  startTimer(state.workout.restSec)
+  persistActive()
+  if (ex.kind !== 'cardio') startTimer(state.workout.restSec)
   renderTrain()
 }
 
 function addSet(exIdx) {
   const ex = state.workout.exercises[exIdx]
   const lastDone = [...ex.sets].reverse().find(s => s.done)
-  ex.sets.push({ weight: lastDone ? lastDone.weight : '', reps: lastDone ? lastDone.reps : '', done: false })
+  ex.sets.push(ex.kind === 'cardio'
+    ? { minutes: '', note: '', done: false }
+    : { weight: lastDone ? lastDone.weight : '', reps: lastDone ? lastDone.reps : '', done: false })
+  persistActive()
   renderTrain()
 }
 
@@ -680,27 +944,57 @@ function toggleActiveEx(idx) {
   renderTrain()
 }
 
+// 自由訓練依部位自動命名，例如「自由訓練 · 背/肩」
+function autoFreeName(exs) {
+  const cnt = {}
+  exs.filter(e => e.kind !== 'cardio').forEach(e => { cnt[e.muscle] = (cnt[e.muscle] || 0) + e.sets.length })
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0])
+  return top.length ? '自由訓練 · ' + top.join('/') : '自由訓練'
+}
+
 function finishWorkout() {
   const w = state.workout
+  const exercises = w.exercises.map(ex => ({
+    id: ex.id,
+    name: ex.name,
+    muscle: ex.muscle,
+    kind: ex.kind || 'strength',
+    sets: ex.sets.filter(s => s.done).map(s => ex.kind === 'cardio'
+      ? { minutes: s.minutes, note: s.note || '' }
+      : { weight: s.weight, reps: s.reps })
+  })).filter(ex => ex.sets.length > 0)
+  if (!exercises.length) { showToast('至少完成一組才能儲存'); return }
+
+  // 課表動作沒做到的也記下來（「略過」），之後分析才知道少練了什麼
+  const changes = [...w.changes]
+  if (w.type === 'program') {
+    w.planned.forEach(n => {
+      const key = n.split(' ')[0]
+      const done = exercises.some(e => e.name.split(' ')[0] === key)
+      const swapped = changes.some(c => c.startsWith(key + ' →') || c === '− ' + key)
+      if (!done && !swapped) changes.push(`略過 ${key}`)
+    })
+  }
+
   const log = {
     id: Date.now(),
     date: new Date().toISOString(),
+    type: w.type,
     dayId: w.dayId,
     dayLabel: w.dayLabel,
-    dayName: w.dayName,
+    dayName: w.type === 'free' ? autoFreeName(exercises) : w.dayName,
     durationMs: Date.now() - state.workoutStart,
-    exercises: w.exercises.map(ex => ({
-      id: ex.id,
-      name: ex.name,
-      muscle: ex.muscle,
-      sets: ex.sets.filter(s => s.done).map(s => ({ weight: s.weight, reps: s.reps }))
-    }))
+    status: w.status,
+    changes,
+    exercises
   }
   DB.logs.unshift(log)
   save(DB)
   if (state.elapsedTimer) { clearInterval(state.elapsedTimer); state.elapsedTimer = null }
   state.workout = null
   state.workoutStart = null
+  state.addForm = null
+  persistActive()
   showToast('訓練完成！紀錄已儲存 ✓')
   syncOneLog(log)
   navigate('history')
@@ -711,6 +1005,8 @@ function abandonWorkout() {
   if (state.elapsedTimer) { clearInterval(state.elapsedTimer); state.elapsedTimer = null }
   state.workout = null
   state.workoutStart = null
+  state.addForm = null
+  persistActive()
   navigate('overview')
 }
 
@@ -761,12 +1057,22 @@ function renderHistory() {
     let detail = ''
     if (isOpen) {
       detail = `<div class="hist-detail open">`
+      const st = log.status || {}
+      const meta = []
+      if (st.sore && st.sore.length) meta.push(`痠痛：${esc(st.sore.join('、'))}`)
+      if (st.timeLimit) meta.push(`可練 ${st.timeLimit} 分`)
+      if (st.note) meta.push(esc(st.note))
+      if (log.changes && log.changes.length) meta.push(`調整：${esc(log.changes.join('，'))}`)
+      if (meta.length) detail += `<div class="hist-meta">${meta.join('<br>')}</div>`
       log.exercises.forEach(ex => {
         if (ex.sets.length === 0) return
         ex.sets.forEach((s, si) => {
+          const val = ex.kind === 'cardio'
+            ? `${s.minutes || '—'} 分${s.note ? ' · ' + esc(s.note) : ''}`
+            : `${s.weight ? esc(s.weight) + 'kg' : '—'} × ${esc(s.reps) || '—'}`
           detail += `<div class="hist-set-row">
-            <span class="hist-set-name">${ex.name} 第${si+1}組</span>
-            <span class="hist-set-val">${s.weight ? s.weight+'kg' : '—'} × ${s.reps || '—'}</span>
+            <span class="hist-set-name">${esc(ex.name.split(' ')[0])} 第${si+1}${ex.kind === 'cardio' ? '段' : '組'}</span>
+            <span class="hist-set-val">${val}</span>
           </div>`
         })
       })
@@ -776,8 +1082,8 @@ function renderHistory() {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px" onclick="toggleHistItem(${log.id})">
         <div style="flex:1;min-width:0">
           <div class="hist-date">${formatDate(d)} · ${formatDuration(log.durationMs)}</div>
-          <div class="hist-title">${log.dayLabel} — ${log.dayName}</div>
-          <div class="hist-tags">${log.exercises.map(e=>`<span class="hist-tag">${e.name.split(' ')[0]}</span>`).join('')}</div>
+          <div class="hist-title">${esc(log.dayLabel)} — ${esc(log.dayName)}</div>
+          <div class="hist-tags">${log.type === 'free' ? '<span class="hist-tag adj">自由</span>' : (log.changes && log.changes.length ? '<span class="hist-tag adj">已調整</span>' : '')}${log.exercises.map(e=>`<span class="hist-tag">${esc(e.name.split(' ')[0])}</span>`).join('')}</div>
         </div>
         <button onclick="event.stopPropagation();deleteLog(${log.id})"
           style="flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:var(--s2);color:var(--t3);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;margin-top:2px">✕</button>
@@ -980,17 +1286,24 @@ function getCurrentStreak() {
   return streak
 }
 
+// 課表輪替：依「最近一次課表訓練」排下一天；自由訓練不推進輪替
+function nextProgramDay() {
+  const last = [...DB.logs]
+    .sort((a, b) => new Date(b.date) - new Date(a.date))
+    .find(l => PROGRAM.days.some(d => d.id === l.dayId))
+  if (!last) return PROGRAM.days[0]
+  const i = PROGRAM.days.findIndex(d => d.id === last.dayId)
+  return PROGRAM.days[(i + 1) % PROGRAM.days.length]
+}
+
 function getTodayProgramDay() {
-  // Return program day based on rotation from logs
   const dow = new Date().getDay()
   if (!PROGRAM.trainingDays.includes(dow)) return null
-  const count = DB.logs.length
-  return PROGRAM.days[count % PROGRAM.days.length]
+  return nextProgramDay()
 }
 
 function getRecommendedDay() {
-  const count = DB.logs.length
-  const day = PROGRAM.days[count % PROGRAM.days.length]
+  const day = nextProgramDay()
   return `${day.label} — ${day.name}`
 }
 
@@ -1019,10 +1332,17 @@ function getNextDateForProgramDay(dayId) {
   return '本週'
 }
 
-function getPreviousBest(exId) {
-  for (const log of DB.logs) {
-    const ex = log.exercises.find(e => e.id === exId)
-    if (ex && ex.sets.length > 0) {
+function getPreviousBest(cur) {
+  // 同 id 或同中文名都算同一個動作（自由訓練手打的名稱也能對上）
+  const key = cur.name.split(' ')[0]
+  const logs = [...DB.logs].sort((a, b) => new Date(b.date) - new Date(a.date))
+  for (const log of logs) {
+    const ex = log.exercises.find(e => e.id === cur.id || e.name.split(' ')[0] === key)
+    if (ex && ex.sets.length > 0 && ex.kind === 'cardio') {
+      const mins = ex.sets.reduce((t, s) => t + (parseFloat(s.minutes) || 0), 0)
+      if (mins) return `${mins} 分`
+    }
+    if (ex && ex.sets.length > 0 && ex.kind !== 'cardio') {
       const best = ex.sets.reduce((a, b) => {
         const av = parseFloat(a.weight||0) * parseFloat(a.reps||0)
         const bv = parseFloat(b.weight||0) * parseFloat(b.reps||0)
@@ -1125,6 +1445,19 @@ async function importFromSheets() {
 // ════════════════════════════════
 //  INIT
 // ════════════════════════════════
+// 還原進行中的訓練
+try {
+  const a = JSON.parse(localStorage.getItem(ACTIVE_KEY) || 'null')
+  if (a && a.workout) {
+    a.workout.status = a.workout.status || newStatus()
+    a.workout.changes = a.workout.changes || []
+    a.workout.planned = a.workout.planned || []
+    state.workout = a.workout
+    state.workoutStart = a.start || Date.now()
+    startElapsedTicker()
+  }
+} catch (e) {}
+
 render()
 
 if ('serviceWorker' in navigator) {
